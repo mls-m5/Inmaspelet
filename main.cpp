@@ -16,6 +16,10 @@ using Space::Game;
 
 #include <SDL2/SDL.h>
 #include "Image.h"
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #define PROGRAM_NAME "Tutorial1"
 
 // A simple function that prints a message, the error code returned by SDL,
@@ -106,10 +110,13 @@ int main(int argc, char *argv[])
 
     // This makes our buffer swap syncronized with the monitor's vertical refresh
     SDL_GL_SetSwapInterval(1);
-    Game game;
+    // Static, so that they outlive main() in the browser, where the main
+    // loop is driven by emscripten_set_main_loop().
+    static Game game;
+    static SDL_Window *window = mainwindow;
 
     running = true;
-    while (running){
+    auto frame = [] {
     	// Clear our buffer with a red background
     	glClearColor ( 0.1, 0.0, 0.0, 1.0 );
     	glClear ( GL_COLOR_BUFFER_BIT );
@@ -117,15 +124,24 @@ int main(int argc, char *argv[])
     	game.update(.1);
     	game.render();
     	//Swap our back buffer to the front
-    	SDL_GL_SwapWindow(mainwindow);
-    	// Wait
-    	SDL_Delay(20);
+    	SDL_GL_SwapWindow(window);
 
     	SDL_Event event;
     	while (SDL_PollEvent(&event)){
     		handleEvent(&event, &game);
     	}
+    };
+#ifdef __EMSCRIPTEN__
+    // About as often as the native loop, which waits for the screen and
+    // 20 ms more.
+    emscripten_set_main_loop(frame, 30, 1);
+#else
+    while (running){
+    	frame();
+    	// Wait
+    	SDL_Delay(20);
     }
+#endif
 
     QuitDrawModule();
 

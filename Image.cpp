@@ -23,6 +23,7 @@ using namespace std;
 #endif
 
 #include <map>
+#include "draw.h"
 
 /* SDL interprets each pixel as a 32-bit number, so our masks must depend
    on the endianness (byte order) of the machine */
@@ -100,24 +101,11 @@ void Image::convertFromSurface(SDL_Surface* surface) {
 			printf("warning: image.bmp's height is not a power of 2\n");
 		}
 
-		// get the number of channels in the SDL surface
-		nOfColors = surface->format->BytesPerPixel;
-		if (nOfColors == 4) // contains an alpha chann<el
-		{
-			if (surface->format->Rmask == 0x000000ff)
-				texture_format = GL_RGBA;
-			else
-				texture_format = GL_BGRA;
-		} else if (nOfColors == 3) // no alpha channel
-		{
-			if (surface->format->Rmask == 0x000000ff)
-				texture_format = GL_RGB;
-			else
-				texture_format = GL_BGR;
-		} else {
-			cout << "warning: the image is not truecolor..  this will probably break\n" << endl;
-			// this error should not go unhandled
-		}
+		// OpenGL ES 2 and WebGL have neither BGR(A) nor a channel count as
+		// the internal format, so the image is converted to RGBA bytes.
+		surface = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_RGBA32, 0);
+		nOfColors = GL_RGBA;
+		texture_format = GL_RGBA;
 
 		// Have OpenGL generate a texture object handle for us
 		glGenTextures(1, &texture);
@@ -129,9 +117,13 @@ void Image::convertFromSurface(SDL_Surface* surface) {
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
 		// Edit the texture object's image data using the information SDL_Surface gives us
 		glTexImage2D(GL_TEXTURE_2D, 0, nOfColors, surface->w, surface->h, 0,
 				texture_format, GL_UNSIGNED_BYTE, surface->pixels);
+		SDL_FreeSurface(surface);
 		_num = texture;
 	}
 	else {
@@ -141,29 +133,10 @@ void Image::convertFromSurface(SDL_Surface* surface) {
 
 void Images::Image::draw(double x, double y, double angle,
 		double w, double h, double alpha) {
-	glBindTexture(GL_TEXTURE_2D, _num);
-	glEnable(GL_TEXTURE_2D);
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glPushMatrix();
-	{
-		glTranslated(x, y, 0);
-		glScaled(w, h, 0);
-		glRotated(angle * 180. / pi, 0,0,1);
-
-		glBegin(GL_TRIANGLE_FAN);
-		glColor4d(1,1,1,alpha);
-		glTexCoord2d(0, 0);
-		glVertex2d (-1, 1);
-		glTexCoord2d(1, 0);
-		glVertex2d (1, 1);
-		glTexCoord2d(1, 1);
-		glVertex2d(1, -1);
-		glTexCoord2d(0, 1);
-		glVertex2d(-1, -1);
-		glEnd();
-
-	}
-	glPopMatrix();
-	glBindTexture(GL_TEXTURE_2D, 0);
+	// The same quad as with glBegin(GL_TRIANGLE_FAN) before, drawn with a
+	// shader (draw.cpp) so that it works with OpenGL ES 2 and WebGL too.
+	static const float vertices[] = {-1, 1,  1, 1,  1, -1,  -1, -1};
+	static const float texCoords[] = {0, 0,  1, 0,  1, 1,  0, 1};
+	drawShape(GL_TRIANGLE_FAN, vertices, 4, x, y, angle, w, h,
+			1, 1, 1, alpha, _num, texCoords);
 }

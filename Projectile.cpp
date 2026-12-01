@@ -8,6 +8,8 @@
 #include "Projectile.h"
 
 #include <SDL2/SDL_opengl.h>
+#include "draw.h"
+#include "common.h"
 namespace Space {
 
 Projectile::Projectile(Game *game, double x, double y)
@@ -21,16 +23,10 @@ Projectile::~Projectile() {
 }
 
 void Projectile::draw() {
-	glLoadIdentity();
-	glTranslatef(_posX, _posY, 0);
-	glScaled(.01,.01,.01);
-	glRotated(_angle, 0,0,1);
-	glBegin(GL_TRIANGLES);
-	glColor3f(1,1,1);
-	glVertex2f(0, + 1);
-	glVertex2f(- .5,  - 1);
-	glVertex2f(+ .5, - 1);
-	glEnd();
+	// A white triangle, drawn with a shader (draw.cpp) instead of glBegin.
+	static const float vertices[] = {0, + 1,  - .5, - 1,  + .5, - 1};
+	drawShape(GL_TRIANGLES, vertices, 3, _posX, _posY, _angle * pi / 180.,
+			.01, .01, 1, 1, 1, 1);
 }
 
 void Projectile::update(double t) {

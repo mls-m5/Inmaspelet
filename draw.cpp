@@ -123,3 +123,102 @@ bool initDrawModule(double width, double height) {
 void QuitDrawModule() {
 	delete squareShaderProgram;
 }
+
+static const char gShapeVertexShader[] =
+    "attribute vec2 vPosition;\n"
+    "attribute vec2 vTexCoord;\n"
+    "uniform mat4 mvp_matrix;\n"
+    "varying vec2 fTexCoord;\n"
+    "void main() {\n"
+    "  gl_Position = mvp_matrix * vec4(vPosition, 0., 1.);\n"
+    "  fTexCoord = vTexCoord;\n"
+    "}\n";
+
+static const char gShapeFragmentShader[] =
+    "#ifdef GL_ES\n"
+    "precision mediump float;\n"
+    "#endif\n"
+    "uniform vec4 uColor;\n"
+    "uniform sampler2D uTexture;\n"
+    "uniform float uUseTexture;\n"
+    "varying vec2 fTexCoord;\n"
+    "void main() {\n"
+    "  vec4 texel = texture2D(uTexture, fTexCoord);\n"
+    "  gl_FragColor = uColor * mix(vec4(1.), texel, uUseTexture);\n"
+    "}\n";
+
+static ShaderProgram *shapeShaderProgram = 0;
+static struct {
+	GLint vertices;
+	GLint texCoords;
+	GLint mvpMatrix;
+	GLint color;
+	GLint texture;
+	GLint useTexture;
+	GLuint vertexBuffer;
+	GLuint texCoordBuffer;
+} program3;
+
+void drawShape(unsigned int mode, const float *vertices, int count,
+		double x, double y, double angle, double scaleX, double scaleY,
+		double r, double g, double b, double a,
+		unsigned int texture, const float *texCoords) {
+	if (!shapeShaderProgram) {
+		shapeShaderProgram = new ShaderProgram(gShapeVertexShader, gShapeFragmentShader);
+		program3.vertices = shapeShaderProgram->getAttribute("vPosition");
+		program3.texCoords = shapeShaderProgram->getAttribute("vTexCoord");
+		program3.mvpMatrix = shapeShaderProgram->getUniform("mvp_matrix");
+		program3.color = shapeShaderProgram->getUniform("uColor");
+		program3.texture = shapeShaderProgram->getUniform("uTexture");
+		program3.useTexture = shapeShaderProgram->getUniform("uUseTexture");
+		glGenBuffers(1, &program3.vertexBuffer);
+		glGenBuffers(1, &program3.texCoordBuffer);
+	}
+	shapeShaderProgram->useProgram();
+
+	// translate * scale * rotate, column major, the projection is identity
+	identityMatrix(transformMatrix);
+	auto s = sin(angle), c = cos(angle);
+	transformMatrix[0] = c * scaleX;
+	transformMatrix[1] = s * scaleY;
+	transformMatrix[4] = -s * scaleX;
+	transformMatrix[5] = c * scaleY;
+	transformMatrix[12] = x;
+	transformMatrix[13] = y;
+	glUniformMatrix4fv(program3.mvpMatrix, 1, GL_FALSE, transformMatrix);
+
+	glUniform4f(program3.color, r, g, b, a);
+	glUniform1f(program3.useTexture, (texture && texCoords) ? 1.f : 0.f);
+	glUniform1i(program3.texture, 0);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture);
+
+	glBindBuffer(GL_ARRAY_BUFFER, program3.vertexBuffer);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 2 * count, vertices, GL_STREAM_DRAW);
+	glVertexAttribPointer(program3.vertices, 2, GL_FLOAT, GL_FALSE, 0, 0);
+	glEnableVertexAttribArray(program3.vertices);
+
+	if (program3.texCoords != -1) {
+		if (texture && texCoords) {
+			glBindBuffer(GL_ARRAY_BUFFER, program3.texCoordBuffer);
+			glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 2 * count, texCoords, GL_STREAM_DRAW);
+			glVertexAttribPointer(program3.texCoords, 2, GL_FLOAT, GL_FALSE, 0, 0);
+			glEnableVertexAttribArray(program3.texCoords);
+		}
+		else {
+			glDisableVertexAttribArray(program3.texCoords);
+			glVertexAttrib2f(program3.texCoords, 0, 0);
+		}
+	}
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glDrawArrays(mode, 0, count);
+
+	glDisableVertexAttribArray(program3.vertices);
+	if (program3.texCoords != -1) {
+		glDisableVertexAttribArray(program3.texCoords);
+	}
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindTexture(GL_TEXTURE_2D, 0);
+}
