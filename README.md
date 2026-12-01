@@ -49,5 +49,9 @@ Status
   rock were drawn at 1/100 of their size and disappeared. With the shader
   every shape gets its own transform, so they stay visible.
 * Native: builds with current gcc and clang and runs (tested under Xvfb).
+* The ship is drawn as large as the window (it is drawn over -1..1 with
+  scale 1), and the rock starts at the top edge and falls out at the
+  bottom after about four seconds; that is how the game was.
 * Web: the main loop runs through `emscripten_set_main_loop` (30 frames a
-  second, about as fast as the native loop). Not tested in a browser yet.
+  second, about as fast as the native loop), and the window is 512 x 512
+  instead of 1024 x 1024 so that it fits on the page.

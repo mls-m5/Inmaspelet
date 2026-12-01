@@ -96,8 +96,15 @@ int main(int argc, char *argv[])
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 
     // Create our window centered at 512x512 resolution
+#ifdef __EMSCRIPTEN__
+    // Smaller in the browser, so that it fits on the page. The game draws
+    // in -1..1 whatever the size.
+    const int windowSize = 512;
+#else
+    const int windowSize = 512 * 2;
+#endif
     mainwindow = SDL_CreateWindow(PROGRAM_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        512 * 2, 512 * 2, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN);
+        windowSize, windowSize, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN);
     if (!mainwindow) /* Die if creation failed */
         sdldie("Unable to create window");
     checkSDLError(__LINE__);
